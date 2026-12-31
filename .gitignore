@@ -1,0 +1,9 @@
+node_modules/
+dist/
+src-tauri/target/
+HinaLuna桌面伴侣.exe
+release/
+*.log
+*.lnk
+.DS_Store
+Thumbs.db

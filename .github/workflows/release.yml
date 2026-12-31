@@ -1,0 +1,64 @@
+name: Release Windows Portable Zip
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run lint and unit tests
+        run: |
+          npm run lint
+          npm test
+          cargo test --lib --manifest-path src-tauri/Cargo.toml -- --skip real_windows_clipboard
+
+      - name: Build standalone exe and package portable zip
+        run: npm run release:zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Hina & Luna 桌面伴侣 ${{ github.ref_name }}
+          body: |
+            ## 🐱🐉 Hina & Luna 桌面伴侣 ${{ github.ref_name }}（Windows x64 绿色免安装版）
+
+            ### 下载与游玩（免配置）
+            1. 下载下方 `HinaLuna-Companion-v*-win-x64.zip` 压缩包并**解压到本地文件夹**。
+            2. 双击文件夹里的 **`HinaLuna桌面伴侣.exe`** 即可零黑框启动！
+            3. 支持 Windows 10 / 11（64 位），无需安装 Node.js / Rust / 开发环境；首次运行如遇 Windows SmartScreen 蓝框提示，点击「更多信息 → 仍要运行」即可。
+
+            ### 包含功能
+            - **60fps 桌面桌宠**：右下角透明置顶、摸头互动、拖拽记忆位置、露娜 3h 冷却计时。
+            - **表情包速发浮窗**：`Ctrl+Shift+E` 全局呼出，72 张 Hina & 露娜贴图检索，点击复制直接粘贴到微信/QQ。
+            - **投喂 Hina & 露娜 · 饱腹大作战**：双角色（Hina/露娜）、3 模式（休闲/挑战/无限）× 3 难度、挑食判定、主界面/3-2-1 倒计时/Esc 与失焦自动暂停、合成音效、分项最高分存档与窗口缩放记忆。
+          files: |
+            release/HinaLuna-Companion-v*-win-x64.zip
+            release/SHA256SUMS.txt
